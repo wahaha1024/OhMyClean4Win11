@@ -22,11 +22,11 @@
 
 ### 保留的系统应用（默认不动）
 
-- **默认保留**：Microsoft Edge、OneDrive（含 `OneDrive.Photos` / `OneDriveSync`）、Microsoft Store、Photos、Muse、Windows Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、Realtek / DTS 音频、输入法/中文语言包。
-- **用户自己的软件**：Chrome、微信、Orca、FlClash、Claude、Codex 等（脚本只按固定的系统包名单操作）。
+- **默认保留**：Microsoft Edge、OneDrive（含 `OneDrive.Photos` / `OneDriveSync`）、Microsoft Store、Photos、Windows Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、音频驱动应用、输入法/中文语言包。
+- **用户自己的软件**：浏览器、即时通讯、开发工具等第三方应用均不触碰（脚本只按固定的系统包名单操作）。
 - **不要卸载**：`Microsoft.VCLibs.*`、`Microsoft.UI.Xaml.*`、`Microsoft.WindowsAppRuntime.*`、`Microsoft.SecHealthUI`、`Microsoft.DesktopAppInstaller`（Store 与许多应用依赖它们）。
 - **打印相关**：保留 `Printing-Foundation-Features`、`Printing-Foundation-InternetPrinting-Client`、`SmbDirect`、`MediaPlayback`；`Spooler` 服务由用户自行决定（本机已禁用）。
-- **Windows Defender**：脚本不默认停用（本机因有火绒，之前已停用；其他设备若没有第三方杀软请保留）。
+- **Windows Defender**：脚本不默认停用（若设备没有第三方杀软，请保留 Defender 并不要应用 ReviOS Playbook）。
 
 ### 要慎用的可选项
 
@@ -47,19 +47,18 @@
    - `services_before.csv`（含 `StartMode`，回滚服务时照它改回）
    - `features_before.csv`
    - `env_machine_path.txt`、`env_user_path.txt`
-   - 相关注册表导出的 `.reg`（`reg export`）：`HKLM\SOFTWARE\Policies\Microsoft\Windows`、`HKCU\...\Explorer\Advanced`、`ContentDeliveryManager`、`Search`、`AdvertisingInfo`、`BackgroundAccessApplications`、`InputPersonalization`、`Siuf`、`Policies\Microsoft\Windows\System` 等。
+   - 相关注册表导出的 `.reg`（`reg export`）：`HKLM\SOFTWARE\Policies\Microsoft\Windows`、`DataCollection`、`ConsentStore\location`、`HKCU\...\Explorer\Advanced`、`ContentDeliveryManager`、`Search`、`AdvertisingInfo`、`BackgroundAccessApplications`、`InputPersonalization`、`Personalization\Settings`、`Siuf`、`AppHost`、`UserProfileEngagement`。
    - 可在 `-BackupDir <目录>` 自定义位置。
 3. **日志目录**：`%LOCALAPPDATA%\OhMyClean4Win11\Logs\OhMyClean4Win11-<时间>.log`（每条 OK / WARN / ERROR / WhatIf 都落盘）。
 4. **不自动重启**：所有 `Disable-WindowsOptionalFeature` 带 `-NoRestart`，脚本结束会打印待重启提示。
 5. **干跑**：任何运行加 `-WhatIf` 只打印计划，不建还原点、不写注册表、不改服务。
 
-## 三、本机（2026-12-18）已有的还原点与备份
+## 三、实测参考机（2026-12-18）备份结构示例
 
-- 还原点：`33 Before_ReviOS_Debloat`、`34 Before_Win11Debloat`、`35 Before_TinyDeBloat`、`36 Before_TinyNoReboot`。
-- 基线备份：`C:\Users\哇哈哈\Desktop\ReviOS_Backup_20261218\`（`services_before.csv`、`appx_before.csv`、`env_machine.txt`、`env_user.txt`）。
-- Win11Debloat 注册表备份：`C:\Users\哇哈哈\AppData\Local\Win11Debloat\Backups\Win11Debloat-RegistryBackup-20261218_111127.json`。
-- Win11Debloat 日志：`C:\Users\哇哈哈\AppData\Local\Win11Debloat\Logs\Win11Debloat.log`。
-- 工具：`C:\Users\哇哈哈\Desktop\ReviOS_Work\`、`C:\Users\哇哈哈\Desktop\Win11Debloat\`。
+- 还原点：`Before_ReviOS_Debloat`、`Before_Win11Debloat`、`Before_TinyDeBloat`、`Before_TinyNoReboot`。
+- 基线备份：`%USERPROFILE%\Desktop\OhMyClean_Backup_<时间戳>\`（`services_before.csv`、`appx_allusers_before.csv`、`appx_provisioned_before.csv`、`features_before.csv`、`env_machine_path.txt`、`env_user_path.txt`、`reg_*.reg`）。
+- Win11Debloat 注册表备份：`%LOCALAPPDATA%\Win11Debloat\Backups\Win11Debloat-RegistryBackup-<时间戳>.json`。
+- Win11Debloat 日志：`%LOCALAPPDATA%\Win11Debloat\Logs\Win11Debloat.log`。
 
 ## 四、如何回滚
 
@@ -76,9 +75,16 @@
   ```powershell
   Enable-WindowsOptionalFeature -Online -FeatureName <名称>
   ```
-- **服务**：对照 `services_before.csv` 的 `StartMode`：
+- **服务**：对照 `services_before.csv` 的 `StartMode` 恢复单个或多个服务：
   ```powershell
+  # 单个恢复
   Set-Service -Name <名> -StartupType Automatic   # 或 Manual / Disabled
+
+  # 批量对比当前与备份差异（只读预览）
+  $before = Import-Csv "$env:USERPROFILE\Desktop\OhMyClean_Backup_<时间>\services_before.csv"
+  $now = Get-CimInstance Win32_Service | Group-Object Name -AsHashTable
+  $before | Where-Object { $now[$_.Name] -and $now[$_.Name].StartMode -ne $_.StartMode } |
+    Select-Object Name, @{n='Before';e={$_.StartMode}}, @{n='Now';e={$now[$_.Name].StartMode}}
   ```
 - **应用**：从 Microsoft Store 重新安装（如相机、PC Manager、Store Purchase App 等）。
 - **缓存**：Temp 内容本来就无需恢复；DISM 清理不可逆，但无副作用。

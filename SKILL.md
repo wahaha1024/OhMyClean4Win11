@@ -1,6 +1,6 @@
 ---
 name: OhMyClean4Win11
-description: 安全、可回滚地精简 Windows 11：按 2026-12-18 实测清单默认清理预置应用、Windows 可选功能、隐私遥测注册表、缓存与更新服务，并可联动 ReviOS Playbook 与 Win11Debloat 27 项 tweak；支持 -WhatIf 干跑、系统还原点、备份目录、日志与验收脚本，保护 Windows Hello/指纹与个人应用。Use when the user asks to 精简 Windows 11 / 清理 Windows 11 / 关闭遥测、Copilot、小组件 / 复用 OhMyClean4Win11 清单 / debloat this Windows 11 PC / run ReviOS or Win11Debloat.
+description: 安全、可回滚地精简 Windows 11（Build ≥ 22000）：提供实测验证的默认清理清单（6 个预置应用、29 个可选功能、16 条隐私注册表、缓存、更新服务）与可选项（-Include）、默认项反选（-Exclude），可联动 ReviOS Playbook 与 Win11Debloat 27 项 tweak；内置 -WhatIf 干跑、系统还原点、备份目录、日志与只读验收（支持 -Json）。Use when the user asks to 精简/清理/加速 Windows 11、关闭遥测/Copilot/小组件/广告、检查 Win11 精简状态、debloat Windows 11，或复用 OhMyClean4Win11 / ReviOS / Win11Debloat 清单。Do NOT use for Windows 10、磁盘误删恢复或杀毒排障。
 license: MIT
 ---
 
@@ -20,8 +20,8 @@ license: MIT
 
 | 路径 | 用途 |
 |---|---|
-| `scripts/Invoke-OhMyClean4Win11.ps1` | 主脚本：默认项（`-Default`）、可选项（`-Include`）、重启后收尾（`-PostReboot`）、联动 Win11Debloat（`-WithWin11Debloat`） |
-| `scripts/Test-OhMyClean4Win11.ps1` | 只读验收脚本：注册表 / 应用 / 功能 / 服务 / Windows Hello 指纹 / 待重启 / 磁盘 |
+| `scripts/Invoke-OhMyClean4Win11.ps1` | 主脚本：默认项（`-Default`）、默认项反选（`-Exclude`）、可选项（`-Include`）、重启后收尾（`-PostReboot`）、联动 Win11Debloat（`-WithWin11Debloat`） |
+| `scripts/Test-OhMyClean4Win11.ps1` | 只读验收脚本：注册表 / 应用 / 功能 / 服务 / Windows Hello 指纹 / 安全软件 / 待重启 / 磁盘（支持 `-Json`、`-WithoutWin11Debloat`、`-Exclude`） |
 | `scripts/win11debloat-config.json` | Win11Debloat 2026.12.09 自定义配置（27 项 tweak，无 App 移除） |
 | `references/default-checklist.md` | 默认项逐项：作用、实测证据、回滚 |
 | `references/optional-checklist.md` | 可选项逐项：收益、风险、命令、是否需重启 |
@@ -32,25 +32,39 @@ license: MIT
 
 1. **先备份再改动**：脚本自动建系统还原点（`Before_OhMyClean_<日期>`）与桌面备份目录；不要用 `-SkipRestorePoint`，除非用户明确要求。
 2. **不触碰 Windows Hello / 指纹**：`WbioSrvc`、`NgcSvc`、`NgcCtnrSvc`、`KeyIso`、`VaultSvc`、`SamSs`、`WinBioDatabase`、Biometric 设备。验收时必须全部正常。
-3. **默认保留**：Edge、OneDrive、Microsoft Store、Photos、Muse、Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、中文输入法/语言包、蓝牙（`bthserv`）；不碰用户个人应用。
+3. **默认保留**：Edge、OneDrive、Microsoft Store、Photos、Windows Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、中文输入法/语言包、蓝牙（`bthserv`）；不碰任何用户个人应用。
 4. **不自动重启**；功能载荷移除在重启后完成，DISM 组件清理用 `-PostReboot`。
-5. **不默认关 Defender**（本机因装了火绒才停用；其他设备没有第三方杀软时应保留）。
-6. 改动前先干跑确认：`-WhatIf` 只打印计划，不改注册表/不建还原点/不改服务。
-7. 不把密钥、个人信息写进日志或提交到仓库。
+5. **不默认关 Defender**：若巡检未检测到第三方杀软，**禁止主动建议**应用 ReviOS Playbook（其会停用 Defender）。
+6. **强制干跑门禁**：未获得用户明确确认前，严禁跳过 `-WhatIf` 直接修改系统。`-WhatIf` 只打印计划，不改注册表/不建还原点/不改服务。
+7. 不把密钥、个人路径或隐私信息写进日志或提交到公开仓库。
 
 ## 工作流
 
 ### 0. 巡检（只读）
 
 ```powershell
+# 人类可读输出
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win11.ps1
+
+# AI Agent 结构化输出（推荐）
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win11.ps1 -Json
 ```
 
-也可手工确认：系统版本（`winver`）、是否管理员、是否已有挂起重启（CBS `RebootPending`）、指纹/Hello 服务状态。
+巡检会检查系统 Build、管理员权限、安全软件（`hasThirdPartyAV`）、挂起重启（`pendingReboot`）、指纹/Hello 服务状态与当前精简进度。
 
-### 1. 选择精简范围
+### 1. 选择精简范围（执行前向用户确认）
 
-- **默认项（已勾选，推荐）**：直接 `-Default`。共 29 个功能、6 个系统应用、22 条隐私注册表、3 处缓存、3 个更新服务；另可加 `-WithWin11Debloat` 跑 27 项 tweak。
+- **默认项（已勾选，推荐）**：直接 `-Default`。共 29 个功能、6 个系统应用、16 条隐私注册表、3 处缓存、3 个更新服务；另可加 `-WithWin11Debloat` 跑 27 项 tweak。
+- **高影响默认项前置确认（重要）**：在正式执行 `-Default` 前，AI 必须向用户确认是否需要保留以下 4 类常用功能；如需要保留，通过 `-Exclude` 精细反选：
+
+| `-Exclude` ID | 默认行为 | 反选后保留 |
+|---|---|---|
+| `wsl-hyperv` | 关闭并移除 WSL / Hyper-V / VirtualMachinePlatform / 容器（13 项） | 开发者使用 WSL2 / Docker / 虚拟机时必选 |
+| `camera` | 移除 `Microsoft.WindowsCamera` | 笔记本有摄像头/视频会议需求时 |
+| `print-pdf` | 关闭 Print to PDF / XPS（2 项） | 需要「打印为 PDF」时 |
+| `windows-update` | 禁用 `wuauserv` / `UsoSvc` / `DoSvc` | 需要继续接收系统更新时（等价于 `-KeepWindowsUpdate`） |
+| `cache` | 清理 3 处 Temp/WU 缓存 | 不想动临时目录时 |
+
 - **可选项（未默认执行）**：用 `-Include <id>` 显式勾选，见下表。
 
 | ID | 内容 | 建议 |
@@ -77,6 +91,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4W
 # 正式执行默认项 + Win11Debloat 27 项 tweak
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4Win11.ps1 -Default -WithWin11Debloat
 
+# 开发者常用：保留 WSL/Hyper-V 与系统更新
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4Win11.ps1 -Default -WithWin11Debloat -Exclude wsl-hyperv,windows-update
+
 # 追加可选项（示例：禁用额外服务 + 只列旧驱动）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4Win11.ps1 -Include services,old-drivers
 ```
@@ -86,6 +103,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4W
 | 参数 | 说明 |
 |---|---|
 | `-Default` | 应用默认项 |
+| `-Exclude <ids>` | 从默认项反选保留的模块：`wsl-hyperv`、`camera`、`print-pdf`、`windows-update`、`cache` |
 | `-Include <ids>` | 逗号分隔的可选项 ID |
 | `-WithWin11Debloat` | 调用 Win11Debloat + `win11debloat-config.json`（自动探测本地 `Win11Debloat.ps1`，找不到会尝试下载 2026.12.09 到 `%TEMP%\OhMyClean4Win11-deps`） |
 | `-Win11DebloatPath <路径>` | 手动指定 `Win11Debloat.ps1` 或所在目录 |
@@ -99,13 +117,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4W
 ### 3. 验收
 
 ```powershell
+# 完整验收（默认项 + Win11Debloat）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win11.ps1
+
+# 仅执行了 -Default 且反选了部分默认项时
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win11.ps1 -WithoutWin11Debloat -Exclude wsl-hyperv,camera
 ```
 
 退出码 0 表示无 FAIL。应在重启前后各跑一次，确认：
-- 注册表 24 项 CHECK 全部 PASS（`BackgroundAppGlobalToggle` 允许 WARN）；
-- 6 个已移除应用不存在；保留应用/Edge/OneDrive/Store 存在；
-- 29 个目标功能没有 Enabled；
+- 注册表 25 项检查（9 项 Win11Debloat 验证键 + 16 项隐私键）全部 PASS（`BackgroundAppGlobalToggle` 允许 WARN；未跑 Win11Debloat 时加 `-WithoutWin11Debloat`）；
+- 目标移除应用不存在；保留应用/Edge/OneDrive/Store 存在；
+- 目标可选功能没有 Enabled；
 - Windows Hello/指纹服务与设备正常；
 - 是否存在挂起重启。
 

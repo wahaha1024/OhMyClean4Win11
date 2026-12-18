@@ -9,10 +9,13 @@ OhMyClean4Win11 — 安全、可回滚的 Windows 11 精简脚本（默认项 + 
 
   - 移除 6 个预置/用户系统应用（PC Manager、Get Help、CrossDevice、Edge.GameAssist、StorePurchaseApp、Camera）
   - 关闭/移除 29 个 Windows 可选功能载荷（SMB1、Telnet、TFTP、WorkFolders、Hyper-V、WSL、容器、旧版 WMP、LPD/LPR 打印等）
-  - 写入隐私相关注册表（广告 ID、输入个性化、活动历史、位置、反馈、后台应用）
+  - 写入 16 条隐私相关注册表（广告 ID、输入个性化、活动历史、位置、反馈、后台应用）
   - 清理 Temp 与 SoftwareDistribution\Download 缓存（跳过占用中的文件）
-  - 禁用 Windows 更新服务 wuauserv / UsoSvc / DoSvc（用 -KeepWindowsUpdate 可跳过）
+  - 禁用 Windows 更新服务 wuauserv / UsoSvc / DoSvc（用 -KeepWindowsUpdate 或 -Exclude windows-update 可跳过）
   - 可选调用 Win11Debloat（-WithWin11Debloat）执行 scripts/win11debloat-config.json 中的 27 项 tweak
+
+默认项反选（-Exclude <id>[,<id>...]）：
+  wsl-hyperv, camera, print-pdf, windows-update, cache
 
 可选项（-Include <id>[,<id>...]）：
   edge, onedrive, winre, old-drivers, winsxs-reset-base, services,
@@ -26,6 +29,9 @@ OhMyClean4Win11 — 安全、可回滚的 Windows 11 精简脚本（默认项 + 
 
 .PARAMETER Include
 应用可选项，多个用逗号分隔：-Include edge,winre
+
+.PARAMETER Exclude
+从默认项中反选保留的模块，多个用逗号分隔：-Exclude wsl-hyperv,camera,print-pdf,windows-update,cache
 
 .PARAMETER PostReboot
 重启后收尾：执行 DISM /Online /Cleanup-Image /StartComponentCleanup。
@@ -63,6 +69,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4W
 param(
     [switch]$Default,
     [string[]]$Include = @(),
+    [string[]]$Exclude = @(),
     [switch]$PostReboot,
     [switch]$WithWin11Debloat,
     [string]$Win11DebloatPath,
@@ -75,9 +82,11 @@ param(
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'
 
-# Normalize -Include (supports both -Include edge,winre and -Include 'edge,winre')
-$Include = @($Include | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ })
+# Normalize -Include / -Exclude (supports both -Include edge,winre and -Include 'edge,winre')
+$Include = @($Include | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ } | Select-Object -Unique)
+$Exclude = @($Exclude | ForEach-Object { ($_ -split ',') } | ForEach-Object { $_.Trim().ToLowerInvariant() } | Where-Object { $_ } | Select-Object -Unique)
 $ValidInclude = @('edge', 'onedrive', 'winre', 'old-drivers', 'winsxs-reset-base', 'services', 'smartscreen', 'notification-suggestions', 'uwp-extra', 'disable-updates')
+$ValidExclude = @('wsl-hyperv', 'camera', 'print-pdf', 'windows-update', 'cache')
 
 $script:DryRun = [bool]$WhatIfPreference
 $script:LogFile = $null
@@ -321,14 +330,17 @@ function New-BackupSet {
     $regKeys = @(
         'HKLM\SOFTWARE\Policies\Microsoft\Windows',
         'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection',
+        'HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location',
         'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced',
         'HKCU\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager',
         'HKCU\Software\Microsoft\Windows\CurrentVersion\Search',
         'HKCU\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo',
         'HKCU\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications',
         'HKCU\Software\Microsoft\InputPersonalization',
+        'HKCU\Software\Microsoft\Personalization\Settings',
         'HKCU\Software\Microsoft\Siuf',
-        'HKLM\SOFTWARE\Policies\Microsoft\Windows\System'
+        'HKCU\Software\Microsoft\Windows\CurrentVersion\AppHost',
+        'HKCU\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement'
     )
     foreach ($k in $regKeys) {
         $safe = ($k -replace '[\\:]', '_')
@@ -395,7 +407,8 @@ function Invoke-Win11DebloatConfig {
     if (-not $script) { Write-Log '未找到可用的 Win11Debloat.ps1，已跳过 Win11Debloat。' 'WARN'; return }
     Write-Log "使用 Win11Debloat：$script"
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -Config $config -Silent 2>&1 | ForEach-Object { Write-Log ("  [Win11Debloat] " + "$_") }
-    Write-Log ("Win11Debloat 退出码：{0}" -f $LASTEXITCODE)
+    if ($LASTEXITCODE -eq 0) { Write-Log 'Win11Debloat 执行完成（退出码 0）。' 'OK' }
+    else { Write-Log ("Win11Debloat 退出码非 0：{0}" -f $LASTEXITCODE) 'WARN' }
 }
 
 function Invoke-RemoveEdge {
@@ -406,7 +419,8 @@ function Invoke-RemoveEdge {
     $script = Get-Win11DebloatScript -Hint $Win11DebloatPath -AllowDownload
     if (-not $script) { Write-Log '移除 Edge 需要 Win11Debloat.ps1，未找到。' 'WARN'; return }
     & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $script -ForceRemoveEdge -Silent 2>&1 | ForEach-Object { Write-Log ("  [Win11Debloat] " + "$_") }
-    Write-Log ("Edge 移除退出码：{0}" -f $LASTEXITCODE)
+    if ($LASTEXITCODE -eq 0) { Write-Log 'Edge 移除完成（退出码 0）。' 'OK' }
+    else { Write-Log ("Edge 移除退出码非 0：{0}" -f $LASTEXITCODE) 'WARN' }
 }
 
 function Invoke-RemoveOneDrive {
@@ -436,6 +450,7 @@ function Invoke-RemoveOneDrive {
 $opts = @()
 if ($Default) { $opts += 'Default' }
 if ($Include.Count -gt 0) { $opts += ('Include=' + ($Include -join ',')) }
+if ($Exclude.Count -gt 0) { $opts += ('Exclude=' + ($Exclude -join ',')) }
 if ($PostReboot) { $opts += 'PostReboot' }
 if ($WithWin11Debloat) { $opts += 'WithWin11Debloat' }
 if ($KeepWindowsUpdate) { $opts += 'KeepWindowsUpdate' }
@@ -447,18 +462,25 @@ Write-Host '============================================================' -Foreg
 
 if ($opts.Count -eq 0) {
     Write-Host '未指定操作。常用用法：'
-    Write-Host '  -Default                    应用默认项（已实测精简清单）'
-    Write-Host '  -Default -WithWin11Debloat  默认项 + Win11Debloat 27 项 tweak'
-    Write-Host '  -Include edge,winre         只应用可选项'
-    Write-Host '  -PostReboot                 重启后执行 DISM StartComponentCleanup'
-    Write-Host '  -Default -WhatIf            干跑，只打印计划'
-    Write-Host '可选项 ID：edge, onedrive, winre, old-drivers, winsxs-reset-base, services, smartscreen, notification-suggestions, uwp-extra, disable-updates'
+    Write-Host '  -Default                           应用默认项（已实测精简清单）'
+    Write-Host '  -Default -WithWin11Debloat         默认项 + Win11Debloat 27 项 tweak'
+    Write-Host '  -Default -Exclude wsl-hyperv       默认项但保留 WSL / Hyper-V / 容器'
+    Write-Host '  -Include edge,winre                只应用可选项'
+    Write-Host '  -PostReboot                        重启后执行 DISM StartComponentCleanup'
+    Write-Host '  -Default -WhatIf                   干跑，只打印计划'
+    Write-Host '默认项反选 ID（-Exclude）：wsl-hyperv, camera, print-pdf, windows-update, cache'
+    Write-Host '可选项 ID（-Include）：edge, onedrive, winre, old-drivers, winsxs-reset-base, services, smartscreen, notification-suggestions, uwp-extra, disable-updates'
     exit 0
 }
 
 $bad = @($Include | Where-Object { $ValidInclude -notcontains $_ })
 if ($bad.Count -gt 0) {
     Write-Host ("无效的 -Include 值：{0}。可选：{1}" -f ($bad -join ', '), ($ValidInclude -join ', ')) -ForegroundColor Red
+    exit 2
+}
+$badExclude = @($Exclude | Where-Object { $ValidExclude -notcontains $_ })
+if ($badExclude.Count -gt 0) {
+    Write-Host ("无效的 -Exclude 值：{0}。可选：{1}" -f ($badExclude -join ', '), ($ValidExclude -join ', ')) -ForegroundColor Red
     exit 2
 }
 
@@ -495,7 +517,12 @@ if ($PostReboot) {
     } else {
         Write-Log ("执行：dism.exe {0}" -f ($dismArgs -join ' '))
         & dism.exe @dismArgs
-        Write-Log ("DISM 退出码：{0}（0 表示成功；3010 表示需重启）" -f $LASTEXITCODE)
+        $dismCode = $LASTEXITCODE
+        if ($dismCode -eq 0 -or $dismCode -eq 3010) {
+            Write-Log ("DISM 执行成功，退出码：{0}（0=成功，3010=需重启）" -f $dismCode) 'OK'
+        } else {
+            Write-Log ("DISM 执行失败，退出码：{0}（常见：-2146498554 / 0x800f0806 表示仍有挂起操作需先重启）" -f $dismCode) 'ERROR'
+        }
         try { & reagentc.exe /info | ForEach-Object { Write-Log ("  [reagentc] " + $_) } } catch { }
     }
     Write-Log ("完成：OK={0} WARN={1} ERROR={2} SKIP={3}" -f $script:Stats.OK, $script:Stats.WARN, $script:Stats.ERROR, $script:Stats.SKIP)
@@ -514,36 +541,54 @@ New-BackupSet
 
 # ---------- 默认项 ----------
 if ($Default) {
-    Write-Log '=== 默认项 1/5：移除 6 个预置/用户系统应用 ==='
-    foreach ($app in @(
-            'Microsoft.MicrosoftPCManager',
-            'Microsoft.GetHelp',
-            'MicrosoftWindows.CrossDevice',
-            'Microsoft.Edge.GameAssist',
-            'Microsoft.StorePurchaseApp',
-            'Microsoft.WindowsCamera')) {
+    Write-Log '=== 默认项 1/5：移除预置/用户系统应用（默认 6 个） ==='
+    $defaultApps = @(
+        'Microsoft.MicrosoftPCManager',
+        'Microsoft.GetHelp',
+        'MicrosoftWindows.CrossDevice',
+        'Microsoft.Edge.GameAssist',
+        'Microsoft.StorePurchaseApp'
+    )
+    if ($Exclude -contains 'camera') {
+        Write-Log '已按 -Exclude camera 保留 Microsoft.WindowsCamera。' 'SKIP'
+    } else {
+        $defaultApps += 'Microsoft.WindowsCamera'
+    }
+    foreach ($app in $defaultApps) {
         Remove-ProvisionedAndUserApp -Name $app
     }
 
-    Write-Log '=== 默认项 2/5：关闭并移除 29 个 Windows 可选功能载荷 ==='
-    $features = @(
-        'TelnetClient', 'TFTP', 'WorkFolders-Client',
+    Write-Log '=== 默认项 2/5：关闭并移除 Windows 可选功能载荷（默认 29 个） ==='
+    $virtFeatures = @(
         'Microsoft-Hyper-V-Hypervisor', 'Microsoft-Hyper-V-Services',
         'Microsoft-Hyper-V-Management-Clients', 'Microsoft-Hyper-V-Management-PowerShell',
         'Microsoft-Hyper-V-All', 'Microsoft-Hyper-V',
         'Microsoft-Windows-Subsystem-Linux', 'VirtualMachinePlatform',
         'Containers-DisposableClientVM', 'Containers-HNS', 'Containers-SDN',
-        'Containers-Server-For-Application-Guard', 'Containers',
+        'Containers-Server-For-Application-Guard', 'Containers'
+    )
+    $pdfFeatures = @('Printing-PrintToPDFServices-Features', 'Printing-XPSServices-Features')
+    $features = @(
+        'TelnetClient', 'TFTP', 'WorkFolders-Client',
         'SMB1Protocol-Client', 'SMB1Protocol-Server', 'SMB1Protocol-Deprecation', 'SMB1Protocol',
         'LegacyComponents', 'IIS-LegacyScripts', 'IIS-WMICompatibility',
         'WindowsMediaPlayer',
         'Printing-Foundation-LPDPrintService', 'Printing-Foundation-LPRPortMonitor',
-        'Printing-PrintToPDFServices-Features', 'Printing-XPSServices-Features',
         'Windows-Defender-Default-Definitions'
     )
+    if ($Exclude -contains 'wsl-hyperv') {
+        Write-Log '已按 -Exclude wsl-hyperv 保留 WSL / Hyper-V / VirtualMachinePlatform / 容器（13 项功能）。' 'SKIP'
+    } else {
+        $features += $virtFeatures
+    }
+    if ($Exclude -contains 'print-pdf') {
+        Write-Log '已按 -Exclude print-pdf 保留 Print to PDF / XPS（2 项功能）。' 'SKIP'
+    } else {
+        $features += $pdfFeatures
+    }
     foreach ($f in $features) { Disable-FeatureSafe -Name $f }
 
-    Write-Log '=== 默认项 3/5：隐私相关注册表 ==='
+    Write-Log '=== 默认项 3/5：隐私相关注册表（16 条） ==='
     Set-RegValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' -Name 'Enabled' -Value 0 -Type DWord
     Set-RegValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' -Name 'DisabledByGroupPolicy' -Value 1 -Type DWord
     Set-RegValue -Path 'HKCU:\Software\Microsoft\InputPersonalization' -Name 'RestrictImplicitTextCollection' -Value 1 -Type DWord
@@ -562,13 +607,18 @@ if ($Default) {
     Set-RegValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Search' -Name 'BackgroundAppGlobalToggle' -Value 0 -Type DWord -BestEffort
 
     Write-Log '=== 默认项 4/5：清理缓存（占用中的文件会跳过） ==='
-    Clear-CacheDir -Path (Join-Path $env:LOCALAPPDATA 'Temp') -Label '用户 Temp'
-    Clear-CacheDir -Path (Join-Path $env:SystemRoot 'Temp') -Label 'Windows Temp'
-    Clear-CacheDir -Path (Join-Path $env:SystemRoot 'SoftwareDistribution\Download') -Label 'Windows Update 缓存'
+    if ($Exclude -contains 'cache') {
+        Write-Log '已按 -Exclude cache 跳过缓存清理。' 'SKIP'
+    } else {
+        Clear-CacheDir -Path (Join-Path $env:LOCALAPPDATA 'Temp') -Label '用户 Temp'
+        Clear-CacheDir -Path (Join-Path $env:SystemRoot 'Temp') -Label 'Windows Temp'
+        Clear-CacheDir -Path (Join-Path $env:SystemRoot 'SoftwareDistribution\Download') -Label 'Windows Update 缓存'
+    }
 
     Write-Log '=== 默认项 5/5：Windows 更新服务 ==='
-    $disableUpdates = ($Include -contains 'disable-updates') -or (-not $KeepWindowsUpdate)
-    if ($disableUpdates) { Disable-UpdateServices } else { Write-Log '已按 -KeepWindowsUpdate 跳过禁用 Windows 更新服务。' 'INFO' }
+    $keepWu = $KeepWindowsUpdate -or ($Exclude -contains 'windows-update')
+    $disableUpdates = ($Include -contains 'disable-updates') -or (-not $keepWu)
+    if ($disableUpdates) { Disable-UpdateServices } else { Write-Log '已按 -KeepWindowsUpdate / -Exclude windows-update 跳过禁用 Windows 更新服务。' 'SKIP' }
 }
 
 # ---------- Win11Debloat ----------
@@ -617,8 +667,13 @@ if ($Include.Count -gt 0) {
         } else {
             Write-Log '禁用 Windows RE：reagentc /disable'
             & reagentc.exe /disable
-            Write-Log ("reagentc /disable 退出码：{0}" -f $LASTEXITCODE)
+            if ($LASTEXITCODE -eq 0) { Write-Log 'reagentc /disable 执行成功（退出码 0）。' 'OK' }
+            else { Write-Log ("reagentc /disable 退出码非 0：{0}" -f $LASTEXITCODE) 'WARN' }
         }
+    }
+
+    if ($Include -contains 'disable-updates' -and -not $Default) {
+        Disable-UpdateServices
     }
 
     if ($Include -contains 'onedrive') { Invoke-RemoveOneDrive }

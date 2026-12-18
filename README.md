@@ -24,7 +24,7 @@
 
 - ✅ **默认项全部已实测**：2026-12-18 在一台 Windows 11 专业版 24H2（26100.10253）上完整跑通并逐条验收。
 - 🛡️ **安全优先**：改动前自动创建系统还原点 + 桌面备份目录 + 完整日志；不碰你的个人软件，不碰 Windows Hello / 指纹。
-- 🧩 **默认 vs 可选分离**：已经验证过的作为默认勾选；风险更高或因人而异的（移除 Edge/OneDrive、禁用 WinRE、ResetBase、禁用更多服务等）放进 `-Include` 可选项。
+- 🧩 **默认 vs 可选 + 精细反选**：已经验证过的作为默认勾选；高影响默认项（WSL/Hyper-V、相机、Print to PDF、系统更新）支持 `-Exclude` 随时反选；风险更高或因人而异的（移除 Edge/OneDrive、禁用 WinRE、ResetBase、禁用更多服务等）放进 `-Include` 可选项。
 - 🖥️ **既是 Claude Code Skill，也是独立 PowerShell 工具**：`SKILL.md` 给 AI 代理做工作流指引；`scripts/*.ps1` 可以直接在 Windows PowerShell 5.1 运行。
 - 🧪 **可干跑**：`-WhatIf` 只打印计划，不做任何系统改动。
 
@@ -32,17 +32,17 @@
 
 ---
 
-## 📊 实测效果（2026-12-18）
+## 📊 实测效果（2026-12-18，Windows 11 24H2 26100.10253）
 
-| 指标 | 精简前 | 精简后 |
-|---|---:|---:|
-| 空闲内存（重启后） | 3.87 GB | **6.74 GB** |
-| 进程数（重启后） | 274 | **234** |
-| C 盘可用空间 | 25.38 GB | **25.94 GB** |
-| Disabled 服务数 | 46 | 47（ReviOS 仅新增 `GraphicsPerfSvc`） |
-| UWP 应用数 | 153 | 153（ReviOS 阶段未移除应用；Win11Debloat 移除 6 个系统包） |
+| 指标 | 精简前 | 精简后 | 说明 |
+|---|---:|---:|---|
+| 空闲内存（重启后） | 3.87 GB | **6.74 GB** | ReviOS 应用后重启实测（+2.87 GB） |
+| 进程数（重启后） | 274 | **234** | ReviOS 应用后重启实测（-40 进程） |
+| C 盘可用空间 | 25.38 GB | **25.94 GB** | 不重启批次清理缓存释放 +0.56 GB（WinSxS 清理待重启后 `-PostReboot` 进一步释放） |
+| 系统应用移除 | — | **12 个** | Win11Debloat 移除 6 个系统包 + 脚本默认项移除 6 个预置/用户应用 |
+| 可选功能载荷移除 | — | **29 项** | 含旧协议、虚拟化、旧媒体与旧打印组件（保留打印基础与媒体播放） |
 
-**验证方式**：注册表键值逐项核对、`Get-AppxPackage` / `Get-AppxProvisionedPackage` 查询、`Get-WindowsOptionalFeature` 状态、`WbioSrvc`/`NgcSvc`/`WinBioDatabase`/Biometric 设备检查、用户应用（Chrome / 微信 / Orca / Muse / FlClash / Claude）逐一确认仍在。
+**验证方式**：25 项注册表键值逐项核对、`Get-AppxPackage` / `Get-AppxProvisionedPackage` 查询、`Get-WindowsOptionalFeature` 状态、`WbioSrvc`/`NgcSvc`/`WinBioDatabase`/Biometric 设备检查、第三方用户应用逐一确认完好。
 
 ---
 
@@ -56,10 +56,16 @@
 | **B. Win11Debloat 2026.12.09** | 27 项自定义 tweak：遥测、建议、Copilot、Recall、AI、小组件、Chat、启动延迟、快速启动、文件扩展名、3D 对象等 | 27 |
 | **C1. 预置/用户应用移除** | PC Manager、Get Help、CrossDevice、Edge GameAssist、StorePurchaseApp、Camera | 6 |
 | **C2. Windows 可选功能** | SMB1、Telnet、TFTP、WorkFolders、Hyper-V、WSL、VirtualPlatform、Containers、LegacyComponents、IIS 旧组件、Windows Media Player、LPD/LPR 打印、Print to PDF、XPS、Defender 离线定义 | 29 |
-| **C3. 隐私注册表** | 广告 ID、输入个性化、活动历史、位置、反馈频率、后台应用全局关闭 等 | 22 条 |
+| **C3. 隐私注册表** | 广告 ID、输入个性化、活动历史、位置、反馈频率、后台应用全局关闭 等 | 16 条 |
 | **C4. 缓存清理** | 用户 Temp、Windows Temp、Windows Update 下载缓存（跳过占用文件） | 3 处 |
-| **C5. 更新服务** | `wuauserv` / `UsoSvc` / `DoSvc` → Disabled（可用 `-KeepWindowsUpdate` 跳过） | 3 |
+| **C5. 更新服务** | `wuauserv` / `UsoSvc` / `DoSvc` → Disabled（可用 `-KeepWindowsUpdate` 或 `-Exclude windows-update` 跳过） | 3 |
 | **C6. WinSxS 清理** | 重启后 `-PostReboot` 执行 `DISM /StartComponentCleanup` | 1 |
+
+> [!IMPORTANT]
+> **开发者 / 笔记本用户注意**：`-Default` 按实测清单默认会移除 **WSL / Hyper-V / 容器**（13 项功能）、**Windows 相机**、**Print to PDF / XPS** 并**禁用 Windows 更新服务**。如果这台设备需要保留它们，直接加上 `-Exclude` 即可：
+> ```powershell
+> .\scripts\Invoke-OhMyClean4Win11.ps1 -Default -WithWin11Debloat -Exclude wsl-hyperv,camera,print-pdf,windows-update
+> ```
 
 > 明细、实测证据与回滚方法：[`references/default-checklist.md`](references/default-checklist.md) · ReviOS 手动步骤：[`references/revios-guide.md`](references/revios-guide.md)
 
@@ -101,7 +107,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4W
 # 2) 正式执行默认项 + Win11Debloat 27 项 tweak
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4Win11.ps1 -Default -WithWin11Debloat
 
-# 3) 验收（只读）
+# 2b) 开发者常用：保留 WSL/Hyper-V 与系统更新
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4Win11.ps1 -Default -WithWin11Debloat -Exclude wsl-hyperv,windows-update
+
+# 3) 验收（只读；仅跑 -Default 未跑 Win11Debloat 时加 -WithoutWin11Debloat；AI/脚本可加 -Json）
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win11.ps1
 
 # 4) 重启后收尾（DISM 组件清理）
@@ -148,6 +157,7 @@ flowchart TD
 | 参数 | 说明 |
 |---|---|
 | `-Default` | 应用默认项 |
+| `-Exclude <ids>` | 从默认项中反选保留的模块，逗号分隔：`wsl-hyperv`、`camera`、`print-pdf`、`windows-update`、`cache` |
 | `-Include <ids>` | 可选项，逗号分隔，如 `-Include edge,winre` |
 | `-WithWin11Debloat` | 调用 Win11Debloat + `scripts/win11debloat-config.json` |
 | `-Win11DebloatPath <路径>` | 手动指定 `Win11Debloat.ps1` 或其目录 |
@@ -165,8 +175,8 @@ flowchart TD
 **脚本默认不会改动的东西（保护项）：**
 
 - 🖐️ **Windows Hello / 指纹**：`WbioSrvc`、`NgcSvc`、`NgcCtnrSvc`、`KeyIso`、`VaultSvc`、`SamSs`、`WinBioDatabase\*.DAT`、Goodix 等 Biometric 设备——验收脚本会逐一确认正常。
-- 🧑💻 **用户应用**：Chrome、微信、Orca、Muse、FlClash、Claude、Codex 等，脚本只按固定系统包名单操作。
-- 🧰 **系统应用保留**：Edge、OneDrive、Microsoft Store、Photos、Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、中文输入法/语言包、蓝牙服务。
+- 🧑💻 **用户应用**：浏览器、即时通讯、开发工具等第三方软件完全不触碰（脚本只按固定系统包名单操作）。
+- 🧰 **系统应用保留**：Edge、OneDrive、Microsoft Store、Photos、Windows Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、中文输入法/语言包、蓝牙服务。
 - 🖨️ **功能保留**：`MediaPlayback`、`Printing-Foundation-Features`、`Printing-Foundation-InternetPrinting-Client`、`SmbDirect`。
 - 🛑 **不自动重启**；**不默认关 Defender**。
 

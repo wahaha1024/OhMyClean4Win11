@@ -15,8 +15,8 @@
    - 解压后运行 `AME Beta.exe`（需要管理员权限，会自动以当前用户提权）。
 2. 下载 **ReviOS Playbook**：
    - 官方发布页：`https://github.com/meetrevision/playbook/releases`
-   - 本机使用的版本：`Revi-PB-26.10.apbx`（从 `D:\下载下载下载\Revi-PB-26.10.apbx` 获取）。
-3. 临时关闭第三方杀软对 `AME Beta.exe` 的拦截（本机有火绒时，若向导卡住可临时退出火绒，完成后再打开）。
+   - 实测版本：`Revi-PB-26.10.apbx`
+3. 临时关闭第三方杀软对 `AME Beta.exe` 的拦截（若向导卡住可临时退出第三方杀软，完成后再重新打开）。
 
 ## 二、应用步骤
 

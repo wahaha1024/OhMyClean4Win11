@@ -11,9 +11,9 @@
 | B. Win11Debloat 27 项 tweak | 27 | `-WithWin11Debloat` + `win11debloat-config.json` | 部分需重启/注销 |
 | C1. 预置 + 用户应用移除 | 6 | 脚本内置 | 否 |
 | C2. Windows 可选功能关闭/移除 | 29 | 脚本内置 | 载荷移除需重启完成 |
-| C3. 隐私注册表项 | 22 条 | 脚本内置 | 否（部分下次登录生效） |
-| C4. 缓存清理 | 3 处 | 脚本内置 | 否 |
-| C5. 更新服务禁用 | 3 个 | 脚本内置（`-KeepWindowsUpdate` 可跳过） | 否 |
+| C3. 隐私注册表项 | 16 条 | 脚本内置 | 否（部分下次登录生效） |
+| C4. 缓存清理 | 3 处 | 脚本内置（`-Exclude cache` 可跳过） | 否 |
+| C5. 更新服务禁用 | 3 个 | 脚本内置（`-KeepWindowsUpdate` 或 `-Exclude windows-update` 可跳过） | 否 |
 | C6. WinSxS 组件清理 | 1 | 重启后 `-PostReboot` | 需先重启 |
 
 ---
@@ -64,14 +64,14 @@
 | 26 | `ShowKnownFileExt` | 显示文件扩展名 | `HideFileExt = 0` |
 | 27 | `Hide3dObjects` | 隐藏「3D 对象」文件夹 | 注册表 |
 
-**实测结果**：`AllowTelemetry=0`、`DisableSearchBoxSuggestions=1`、`DisableAIDataAnalysis=1`、`TaskbarDa=0`、`Start_IrisRecommendations=0`、`HiberbootEnabled=0`、`ShowCopilotButton=0`、`HideFileExt=0`、`TaskbarMn=0`；系统包 `Microsoft.Copilot`、`XP9CXNGPPJ97XX`、`Microsoft.BingSearch`、`Microsoft.StartExperiencesApp`、`MicrosoftWindows.Client.WebExperience`、`Microsoft.WidgetsPlatformRuntime` 已移除；两个遥测计划任务已不存在；Store / Photos / Muse / Terminal / Notepad / Calculator / DesktopAppInstaller 与用户应用（Chrome / 微信 / Orca / FlClash / Claude）均保留。
+**实测结果**：`AllowTelemetry=0`、`DisableSearchBoxSuggestions=1`、`DisableAIDataAnalysis=1`、`TaskbarDa=0`、`Start_IrisRecommendations=0`、`HiberbootEnabled=0`、`ShowCopilotButton=0`、`HideFileExt=0`、`TaskbarMn=0`；系统包 `Microsoft.Copilot`、`XP9CXNGPPJ97XX`、`Microsoft.BingSearch`、`Microsoft.StartExperiencesApp`、`MicrosoftWindows.Client.WebExperience`、`Microsoft.WidgetsPlatformRuntime` 已移除；两个遥测计划任务已不存在；Store / Photos / Terminal / Notepad / Calculator / DesktopAppInstaller 与第三方用户应用均保留。
 Win11Debloat 会自动把被改动的注册表备份到 `%LOCALAPPDATA%\Win11Debloat\Backups\Win11Debloat-RegistryBackup-<时间>.json`。
 
 ## C1. 预置（provisioned）+ 当前用户应用移除（6 个）
 
 `Microsoft.MicrosoftPCManager`、`Microsoft.GetHelp`、`MicrosoftWindows.CrossDevice`、`Microsoft.Edge.GameAssist`、`Microsoft.StorePurchaseApp`、`Microsoft.WindowsCamera`
 
-- 实现：`Remove-AppxProvisionedPackage -Online` + `Remove-AppxPackage`（`-AllUsers` 与当前用户）。
+- 实现：`Remove-AppxProvisionedPackage -Online` + `Remove-AppxPackage`（`-AllUsers` 与当前用户）。如需保留相机可加 `-Exclude camera`。
 - 实测：6 个均 `prov=False user=False`。
 - 回滚：从 Microsoft Store 重新安装对应应用；或系统还原点。
 
@@ -88,10 +88,10 @@ Win11Debloat 会自动把被改动的注册表备份到 `%LOCALAPPDATA%\Win11Deb
 **明确保留（不动）**：`MediaPlayback`（媒体播放）、`Printing-Foundation-Features`、`Printing-Foundation-InternetPrinting-Client`、`SmbDirect`、`Spooler`（本机已由用户决定禁用，脚本不改）。
 
 - 实测：前 4 个（SMB1/Telnet/TFTP/WorkFolders）已是 `DisabledWithPayloadRemoved`；其余载荷移除已标记，`CBS RebootPending = True`，重启后完成。
-- 风险提示：**WSL、Hyper-V、Windows 沙盒、SMB1 共享、Windows Media Player、LPD/LPR 打印、Print to PDF / XPS 将不可用**，需要时可用 `Enable-WindowsOptionalFeature -Online -FeatureName <名>` 重新启用（部分需联网下载）。
+- 风险提示：**WSL、Hyper-V、Windows 沙盒、SMB1 共享、Windows Media Player、LPD/LPR 打印、Print to PDF / XPS 将不可用**；如需保留 WSL/Hyper-V/容器请加 `-Exclude wsl-hyperv`，保留 Print to PDF/XPS 请加 `-Exclude print-pdf`，后续也可用 `Enable-WindowsOptionalFeature -Online -FeatureName <名>` 重新启用（部分需联网下载）。
 - 回滚：`Enable-WindowsOptionalFeature -Online -FeatureName <名>`；或系统还原点。
 
-## C3. 隐私注册表项（22 条）
+## C3. 隐私注册表项（16 条）
 
 | 范围 | 路径 | 名称 | 值 |
 |---|---|---|---|

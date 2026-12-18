@@ -101,8 +101,8 @@
 
 ## 10. `disable-updates` — 禁用 Windows 更新
 
-- 默认项已包含（`wuauserv` / `UsoSvc` / `DoSvc` → Disabled）；如果运行时加了 `-KeepWindowsUpdate` 又想关，可单独 `-Include disable-updates`。
-- 回滚：`Set-Service -Name wuauserv -StartupType Manual`（`UsoSvc`/`DoSvc` 原始一般为 Manual/Automatic，见 `services_before.csv`），再运行 `wsl`/设置页检查更新。
+- 默认项已包含（`wuauserv` / `UsoSvc` / `DoSvc` → Disabled）；如果运行时加了 `-KeepWindowsUpdate`（或 `-Exclude windows-update`）事后又想关，可单独执行 `-Include disable-updates`。
+- 回滚：`Set-Service -Name wuauserv -StartupType Manual`（`UsoSvc`/`DoSvc` 原始一般为 Manual/Automatic，见 `services_before.csv`），再打开「设置 → Windows 更新」检查更新。
 
 ---
 
