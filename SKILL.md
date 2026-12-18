@@ -139,6 +139,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win
 powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Invoke-OhMyClean4Win11.ps1 -PostReboot
 ```
 
+> [!NOTE]
+> **重启后复核更新服务（实测 26100.6899）**：重启后 Windows 可能把 `wuauserv` / `UsoSvc` / `DoSvc` 的启动类型恢复为默认（Manual / Automatic / Manual）。需要保持禁用时，重启后再次禁用：`wuauserv`、`UsoSvc` 用 `Set-Service -StartupType Disabled`；`DoSvc` 的 `Set-Service` 可能被拒绝访问，改写注册表 `HKLM\SYSTEM\CurrentControlSet\Services\DoSvc\Start = 4`（DWord）。详见 `references/default-checklist.md` C5。
+
 ### 5. ReviOS Playbook（可选前置步骤）
 
 ReviOS 只能通过 AME Wizard 图形界面手动应用（默认勾选，但不自动执行）。需要时按 `references/revios-guide.md` 操作：下载 `AME Beta.exe` 与 `Revi-PB-26.10.apbx` → 应用 → 重启 → 验收（`HKLM\SOFTWARE\Revision\Revision Tool` 存在等）。注意：不要点 `Keep mine` 按钮（会导致向导崩溃）。

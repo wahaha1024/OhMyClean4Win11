@@ -113,6 +113,8 @@ Win11Debloat 会自动把被改动的注册表备份到 `%LOCALAPPDATA%\Win11Deb
 | HKCU | `Software\Microsoft\Windows\CurrentVersion\Search` | `BackgroundAppGlobalToggle` | `0`（**尽力而为**，ACL 拒绝时跳过） |
 
 > 注：`BackgroundAppGlobalToggle` 在本机被系统 ACL 拒绝（`尝试执行未经授权的操作`），脚本会记录为 SKIP；`GlobalUserDisabled = 1` 已达成关闭后台应用的主要效果。
+>
+> 二次实测（26100.6899）：首次验收时 `HKCU\Software\Microsoft\Siuf\Rules\PeriodInNanoSeconds` 缺失（脚本日志已记为 OK），手动重写后持久生效并通过验收；若遇到写了却读不到的注册表项，重写一遍并复验即可。
 
 ## C4. 缓存清理（3 处）
 
@@ -125,6 +127,12 @@ Win11Debloat 会自动把被改动的注册表备份到 `%LOCALAPPDATA%\Win11Deb
 ## C5. Windows 更新服务禁用（3 个）
 
 `wuauserv`、`UsoSvc`、`DoSvc` → `StartupType Disabled`。本机：`wuauserv` 曾恢复做 Win11Debloat，最终 UsoSvc/DoSvc Disabled；其他设备运行脚本后三者都 Disabled。想保留自动更新可加 `-KeepWindowsUpdate`。
+
+> [!NOTE]
+> **重启后 Windows 会自动恢复这 3 个服务的启动类型（2026-12-18 二次实测，Windows 11 24H2 26100.6899）**
+> - 重启前验收为 `wuauserv / UsoSvc / DoSvc = Disabled`；完成 `CBS RebootPending` 重启后变为 `wuauserv = Manual/Running`、`UsoSvc = Automatic/Running`、`DoSvc = Manual/Stopped`（疑似 Windows Update Medic Service `WaaSMedicSvc` 的自我修复；重启后该服务为 Running/Manual）。
+> - 重启后重新禁用：`wuauserv`、`UsoSvc` 用 `Set-Service -StartupType Disabled` 可成功；`DoSvc` 的 `Set-Service` 会返回「拒绝访问」，需写注册表 `HKLM\SYSTEM\CurrentControlSet\Services\DoSvc\Start = 4`（DWord，即脚本 `Set-ServiceDisabled` 的 fallback 路径），写后为 `Disabled/Stopped`。
+> - 这是 Windows 自身的修复行为，**下次重启仍可能再次恢复**；要长期保持禁用需每次重启后复核，或采用本清单之外的额外措施。验收脚本对这 3 个服务只输出 INFO，不影响退出码 0。
 
 ## C6. WinSxS 组件清理（重启后）
 

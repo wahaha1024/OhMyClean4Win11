@@ -58,7 +58,7 @@
 | **C2. Windows 可选功能** | SMB1、Telnet、TFTP、WorkFolders、Hyper-V、WSL、VirtualPlatform、Containers、LegacyComponents、IIS 旧组件、Windows Media Player、LPD/LPR 打印、Print to PDF、XPS、Defender 离线定义 | 29 |
 | **C3. 隐私注册表** | 广告 ID、输入个性化、活动历史、位置、反馈频率、后台应用全局关闭 等 | 16 条 |
 | **C4. 缓存清理** | 用户 Temp、Windows Temp、Windows Update 下载缓存（跳过占用文件） | 3 处 |
-| **C5. 更新服务** | `wuauserv` / `UsoSvc` / `DoSvc` → Disabled（可用 `-KeepWindowsUpdate` 或 `-Exclude windows-update` 跳过） | 3 |
+| **C5. 更新服务** | `wuauserv` / `UsoSvc` / `DoSvc` → Disabled（可用 `-KeepWindowsUpdate` 或 `-Exclude windows-update` 跳过；**重启后可能被 Windows 自动恢复**，见 FAQ） | 3 |
 | **C6. WinSxS 清理** | 重启后 `-PostReboot` 执行 `DISM /StartComponentCleanup` | 1 |
 
 > [!IMPORTANT]
@@ -228,6 +228,9 @@ A：Defender 禁用需要第三方杀软兜底；SysMain/WSearch 对多数人仍
 
 **Q：运行后提示 CBS RebootPending 怎么办？**
 A：正常。功能载荷移除需要重启完成：重启 Windows 后执行 `Invoke-OhMyClean4Win11.ps1 -PostReboot` 即可。
+
+**Q：重启后 Windows 更新服务（wuauserv / UsoSvc / DoSvc）又变回 Manual / Automatic 了？**
+A：实测（Windows 11 24H2 26100.6899）完成 `CBS RebootPending` 重启后，Windows 会自行恢复这 3 个服务的启动类型（`wuauserv` → Manual、`UsoSvc` → Automatic、`DoSvc` → Manual），疑似 Windows Update Medic Service（`WaaSMedicSvc`）的自我修复。需要保持禁用时，重启后重新禁用：`wuauserv` / `UsoSvc` 用 `Set-Service -StartupType Disabled`；`DoSvc` 的 `Set-Service` 会被拒绝访问，改写注册表 `HKLM\SYSTEM\CurrentControlSet\Services\DoSvc\Start = 4`（DWord）。下次重启仍可能再次被恢复；验收脚本对这 3 个服务只输出 INFO，不影响退出码。详见 [`references/default-checklist.md`](references/default-checklist.md) C5。
 
 **Q：和 WinUtil / Sophia Script / Optimizer 能一起用吗？**
 A：不建议直接叠加全量运行——与本清单高度重叠且可能误伤。只挑本清单没有的单项，一次一种，并先建还原点。
