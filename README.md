@@ -56,7 +56,7 @@
 | **B. Win11Debloat 2026.12.09** | 27 项自定义 tweak：遥测、建议、Copilot、Recall、AI、小组件、Chat、启动延迟、快速启动、文件扩展名、3D 对象等 | 27 |
 | **C1. 预置/用户应用移除** | PC Manager、Get Help、CrossDevice、Edge GameAssist、StorePurchaseApp、Camera | 6 |
 | **C2. Windows 可选功能** | SMB1、Telnet、TFTP、WorkFolders、Hyper-V、WSL、VirtualPlatform、Containers、LegacyComponents、IIS 旧组件、Windows Media Player、LPD/LPR 打印、Print to PDF、XPS、Defender 离线定义 | 29 |
-| **C3. 隐私注册表** | 广告 ID、输入个性化、活动历史、位置、反馈频率、后台应用全局关闭 等 | 16 条 |
+| **C3. 隐私注册表** | 广告 ID、输入个性化、活动历史、反馈频率、后台应用全局关闭 等（定位保持默认开启） | 14 条 |
 | **C4. 缓存清理** | 用户 Temp、Windows Temp、Windows Update 下载缓存（跳过占用文件） | 3 处 |
 | **C5. 更新服务** | `wuauserv` / `UsoSvc` / `DoSvc` → Disabled（可用 `-KeepWindowsUpdate` 或 `-Exclude windows-update` 跳过；**重启后可能被 Windows 自动恢复**，见 FAQ） | 3 |
 | **C6. WinSxS 清理** | 重启后 `-PostReboot` 执行 `DISM /StartComponentCleanup` | 1 |
@@ -178,6 +178,7 @@ flowchart TD
 - 🧑💻 **用户应用**：浏览器、即时通讯、开发工具等第三方软件完全不触碰（脚本只按固定系统包名单操作）。
 - 🧰 **系统应用保留**：Edge、OneDrive、Microsoft Store、Photos、Windows Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、中文输入法/语言包、蓝牙服务。
 - 🖨️ **功能保留**：`MediaPlayback`、`Printing-Foundation-Features`、`Printing-Foundation-InternetPrinting-Client`、`SmbDirect`。
+- 📍 **定位（位置服务）**：默认保持开启——不写 `DisableLocation` 策略，也不把定位权限设为 `Deny`（验收脚本会确认定位未被禁用）。
 - 🛑 **不自动重启**；**不默认关 Defender**。
 
 **出问题怎么办：**

@@ -12,7 +12,7 @@
 
 OhMyClean4Win11 packages a set of Windows 11 debloat tweaks that were **executed and verified on a real Windows 11 Pro 24H2 (26100.10253) machine on 2026-12-18**:
 
-- **Default (checked, tested):** ReviOS Playbook 26.10 guide, Win11Debloat 2026.12.09 with 27 custom tweaks, removal of 6 provisioned apps, disabling/removing 29 Windows optional features, 16 privacy registry values, cache cleanup, Windows Update service control, post-reboot DISM component cleanup.
+- **Default (checked, tested):** ReviOS Playbook 26.10 guide, Win11Debloat 2026.12.09 with 27 custom tweaks, removal of 6 provisioned apps, disabling/removing 29 Windows optional features, 14 privacy registry values (location is left enabled by default), cache cleanup, Windows Update service control, post-reboot DISM component cleanup.
 - **Fine-grained opt-out (`-Exclude <id>`):** keep specific default items on developer/laptop machines (`wsl-hyperv`, `camera`, `print-pdf`, `windows-update`, `cache`).
 - **Optional (`-Include <id>`, not run by default):** `edge`, `onedrive`, `winre`, `old-drivers`, `winsxs-reset-base`, `services`, `smartscreen`, `notification-suggestions`, `uwp-extra`, `disable-updates`.
 - **Safety:** creates a system restore point and desktop backup folder before changes, writes logs to `%LOCALAPPDATA%\OhMyClean4Win11\Logs\`, supports `-WhatIf` dry-run and `-Json` verification output, never reboots, and never touches Windows Hello / fingerprint components or personal apps.

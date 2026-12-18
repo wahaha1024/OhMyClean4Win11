@@ -117,7 +117,7 @@ if ($avNames.Count -gt 0 -or $thirdPartyAV.Count -gt 0) {
     Add-Result INFO ("安全软件：{0}（第三方杀软={1}）" -f ($allAV -join '; '), ($thirdPartyAV.Count -gt 0)) 'security'
 }
 
-# ---------- 2. 注册表（9 项 Win11Debloat 验证键 + 16 项隐私键 = 25 项） ----------
+# ---------- 2. 注册表（9 项 Win11Debloat 验证键 + 14 项隐私键 + 2 项定位保持开启检查 = 25 项） ----------
 Write-Section '注册表'
 $regChecks = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\DataCollection'; Name = 'AllowTelemetry'; Expect = '0'; Label = '遥测 AllowTelemetry=0'; Group = 'win11debloat' },
@@ -139,8 +139,6 @@ $regChecks = @(
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'EnableActivityFeed'; Expect = '0'; Label = '活动源关闭（策略）'; Group = 'default' },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'PublishUserActivities'; Expect = '0'; Label = '不发布用户活动'; Group = 'default' },
     @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System'; Name = 'UploadUserActivities'; Expect = '0'; Label = '不上传用户活动'; Group = 'default' },
-    @{ Path = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors'; Name = 'DisableLocation'; Expect = '1'; Label = '位置关闭（策略）'; Group = 'default' },
-    @{ Path = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location'; Name = 'Value'; Expect = 'Deny'; Label = '位置权限 Deny'; Group = 'default' },
     @{ Path = 'HKCU:\Software\Microsoft\Siuf\Rules'; Name = 'NumberOfSIUFInPeriod'; Expect = '0'; Label = '反馈频率 0'; Group = 'default' },
     @{ Path = 'HKCU:\Software\Microsoft\Siuf\Rules'; Name = 'PeriodInNanoSeconds'; Expect = '0'; Label = '反馈周期 0'; Group = 'default' },
     @{ Path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications'; Name = 'GlobalUserDisabled'; Expect = '1'; Label = '后台应用全局关闭'; Group = 'default' },
@@ -166,6 +164,20 @@ foreach ($c in $regChecks) {
     } else {
         Add-Result FAIL ("{0}：= {1}，期望 {2}" -f $c.Label, $v, $c.Expect) 'registry'
     }
+}
+
+# 定位默认保持开启：不应存在禁用策略，权限也不应为 Deny
+$locPolicy = Get-RegValueRaw -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' -Name 'DisableLocation'
+if ("$locPolicy" -eq '1') {
+    Add-Result FAIL '位置保持开启：DisableLocation = 1（策略禁用了定位）' 'registry'
+} else {
+    Add-Result PASS ("位置保持开启：DisableLocation = {0}" -f $(if ($null -eq $locPolicy) { '未设置' } else { $locPolicy })) 'registry'
+}
+$locConsent = Get-RegValueRaw -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' -Name 'Value'
+if ("$locConsent" -eq 'Deny') {
+    Add-Result FAIL '位置保持开启：位置权限 = Deny' 'registry'
+} else {
+    Add-Result PASS ("位置保持开启：位置权限 = {0}" -f $(if ($null -eq $locConsent) { '未设置' } else { $locConsent })) 'registry'
 }
 
 # ---------- 3. 应用 ----------

@@ -11,7 +11,7 @@
 | B. Win11Debloat 27 项 tweak | 27 | `-WithWin11Debloat` + `win11debloat-config.json` | 部分需重启/注销 |
 | C1. 预置 + 用户应用移除 | 6 | 脚本内置 | 否 |
 | C2. Windows 可选功能关闭/移除 | 29 | 脚本内置 | 载荷移除需重启完成 |
-| C3. 隐私注册表项 | 16 条 | 脚本内置 | 否（部分下次登录生效） |
+| C3. 隐私注册表项 | 14 条 | 脚本内置 | 否（部分下次登录生效） |
 | C4. 缓存清理 | 3 处 | 脚本内置（`-Exclude cache` 可跳过） | 否 |
 | C5. 更新服务禁用 | 3 个 | 脚本内置（`-KeepWindowsUpdate` 或 `-Exclude windows-update` 可跳过） | 否 |
 | C6. WinSxS 组件清理 | 1 | 重启后 `-PostReboot` | 需先重启 |
@@ -91,7 +91,7 @@ Win11Debloat 会自动把被改动的注册表备份到 `%LOCALAPPDATA%\Win11Deb
 - 风险提示：**WSL、Hyper-V、Windows 沙盒、SMB1 共享、Windows Media Player、LPD/LPR 打印、Print to PDF / XPS 将不可用**；如需保留 WSL/Hyper-V/容器请加 `-Exclude wsl-hyperv`，保留 Print to PDF/XPS 请加 `-Exclude print-pdf`，后续也可用 `Enable-WindowsOptionalFeature -Online -FeatureName <名>` 重新启用（部分需联网下载）。
 - 回滚：`Enable-WindowsOptionalFeature -Online -FeatureName <名>`；或系统还原点。
 
-## C3. 隐私注册表项（16 条）
+## C3. 隐私注册表项（14 条）
 
 | 范围 | 路径 | 名称 | 值 |
 |---|---|---|---|
@@ -105,8 +105,6 @@ Win11Debloat 会自动把被改动的注册表备份到 `%LOCALAPPDATA%\Win11Deb
 | HKLM | `SOFTWARE\Policies\Microsoft\Windows\System` | `EnableActivityFeed` | `0` |
 | HKLM | `SOFTWARE\Policies\Microsoft\Windows\System` | `PublishUserActivities` | `0` |
 | HKLM | `SOFTWARE\Policies\Microsoft\Windows\System` | `UploadUserActivities` | `0` |
-| HKLM | `SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors` | `DisableLocation` | `1` |
-| HKLM | `SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location` | `Value` | `Deny` (String) |
 | HKCU | `Software\Microsoft\Siuf\Rules` | `NumberOfSIUFInPeriod` | `0` |
 | HKCU | `Software\Microsoft\Siuf\Rules` | `PeriodInNanoSeconds` | `0` |
 | HKCU | `Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications` | `GlobalUserDisabled` | `1` |
@@ -115,6 +113,8 @@ Win11Debloat 会自动把被改动的注册表备份到 `%LOCALAPPDATA%\Win11Deb
 > 注：`BackgroundAppGlobalToggle` 在本机被系统 ACL 拒绝（`尝试执行未经授权的操作`），脚本会记录为 SKIP；`GlobalUserDisabled = 1` 已达成关闭后台应用的主要效果。
 >
 > 二次实测（26100.6899）：首次验收时 `HKCU\Software\Microsoft\Siuf\Rules\PeriodInNanoSeconds` 缺失（脚本日志已记为 OK），手动重写后持久生效并通过验收；若遇到写了却读不到的注册表项，重写一遍并复验即可。
+>
+> 定位（位置服务）默认保持开启（2026-12-18 调整）：不再写入 `DisableLocation = 1` 策略与 `ConsentStore\location\Value = Deny`；验收脚本改为核对这两项未被设为禁用值（`DisableLocation` 非 `1`、位置权限非 `Deny`）。如需手动关闭定位，可自行设置这两项。
 
 ## C4. 缓存清理（3 处）
 

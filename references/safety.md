@@ -26,6 +26,7 @@
 - **用户自己的软件**：浏览器、即时通讯、开发工具等第三方应用均不触碰（脚本只按固定的系统包名单操作）。
 - **不要卸载**：`Microsoft.VCLibs.*`、`Microsoft.UI.Xaml.*`、`Microsoft.WindowsAppRuntime.*`、`Microsoft.SecHealthUI`、`Microsoft.DesktopAppInstaller`（Store 与许多应用依赖它们）。
 - **打印相关**：保留 `Printing-Foundation-Features`、`Printing-Foundation-InternetPrinting-Client`、`SmbDirect`、`MediaPlayback`；`Spooler` 服务由用户自行决定（本机已禁用）。
+- **位置服务**：默认保持开启——不写入 `DisableLocation` 策略，位置权限（`ConsentStore\location\Value`）不被设为 `Deny`。
 - **Windows Defender**：脚本不默认停用（若设备没有第三方杀软，请保留 Defender 并不要应用 ReviOS Playbook）。
 
 ### 要慎用的可选项

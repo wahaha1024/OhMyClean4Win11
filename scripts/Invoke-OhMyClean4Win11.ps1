@@ -9,7 +9,7 @@ OhMyClean4Win11 — 安全、可回滚的 Windows 11 精简脚本（默认项 + 
 
   - 移除 6 个预置/用户系统应用（PC Manager、Get Help、CrossDevice、Edge.GameAssist、StorePurchaseApp、Camera）
   - 关闭/移除 29 个 Windows 可选功能载荷（SMB1、Telnet、TFTP、WorkFolders、Hyper-V、WSL、容器、旧版 WMP、LPD/LPR 打印等）
-  - 写入 16 条隐私相关注册表（广告 ID、输入个性化、活动历史、位置、反馈、后台应用）
+  - 写入 14 条隐私相关注册表（广告 ID、输入个性化、活动历史、反馈、后台应用；定位保持系统默认开启）
   - 清理 Temp 与 SoftwareDistribution\Download 缓存（跳过占用中的文件）
   - 禁用 Windows 更新服务 wuauserv / UsoSvc / DoSvc（用 -KeepWindowsUpdate 或 -Exclude windows-update 可跳过）
   - 可选调用 Win11Debloat（-WithWin11Debloat）执行 scripts/win11debloat-config.json 中的 27 项 tweak
@@ -588,7 +588,7 @@ if ($Default) {
     }
     foreach ($f in $features) { Disable-FeatureSafe -Name $f }
 
-    Write-Log '=== 默认项 3/5：隐私相关注册表（16 条） ==='
+    Write-Log '=== 默认项 3/5：隐私相关注册表（14 条，定位保持默认开启） ==='
     Set-RegValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' -Name 'Enabled' -Value 0 -Type DWord
     Set-RegValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\AdvertisingInfo' -Name 'DisabledByGroupPolicy' -Value 1 -Type DWord
     Set-RegValue -Path 'HKCU:\Software\Microsoft\InputPersonalization' -Name 'RestrictImplicitTextCollection' -Value 1 -Type DWord
@@ -599,8 +599,7 @@ if ($Default) {
     Set-RegValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'EnableActivityFeed' -Value 0 -Type DWord
     Set-RegValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'PublishUserActivities' -Value 0 -Type DWord
     Set-RegValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\System' -Name 'UploadUserActivities' -Value 0 -Type DWord
-    Set-RegValue -Path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\LocationAndSensors' -Name 'DisableLocation' -Value 1 -Type DWord
-    Set-RegValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\location' -Name 'Value' -Value 'Deny' -Type String
+    # 定位（位置服务）默认保持开启：不再写入 DisableLocation=1 策略与 ConsentStore\location\Value=Deny。
     Set-RegValue -Path 'HKCU:\Software\Microsoft\Siuf\Rules' -Name 'NumberOfSIUFInPeriod' -Value 0 -Type DWord
     Set-RegValue -Path 'HKCU:\Software\Microsoft\Siuf\Rules' -Name 'PeriodInNanoSeconds' -Value 0 -Type DWord
     Set-RegValue -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications' -Name 'GlobalUserDisabled' -Value 1 -Type DWord

@@ -1,6 +1,6 @@
 ---
 name: OhMyClean4Win11
-description: 安全、可回滚地精简 Windows 11（Build ≥ 22000）：提供实测验证的默认清理清单（6 个预置应用、29 个可选功能、16 条隐私注册表、缓存、更新服务）与可选项（-Include）、默认项反选（-Exclude），可联动 ReviOS Playbook 与 Win11Debloat 27 项 tweak；内置 -WhatIf 干跑、系统还原点、备份目录、日志与只读验收（支持 -Json）。Use when the user asks to 精简/清理/加速 Windows 11、关闭遥测/Copilot/小组件/广告、检查 Win11 精简状态、debloat Windows 11，或复用 OhMyClean4Win11 / ReviOS / Win11Debloat 清单。Do NOT use for Windows 10、磁盘误删恢复或杀毒排障。
+description: 安全、可回滚地精简 Windows 11（Build ≥ 22000）：提供实测验证的默认清理清单（6 个预置应用、29 个可选功能、14 条隐私注册表、缓存、更新服务；定位保持开启）与可选项（-Include）、默认项反选（-Exclude），可联动 ReviOS Playbook 与 Win11Debloat 27 项 tweak；内置 -WhatIf 干跑、系统还原点、备份目录、日志与只读验收（支持 -Json）。Use when the user asks to 精简/清理/加速 Windows 11、关闭遥测/Copilot/小组件/广告、检查 Win11 精简状态、debloat Windows 11，或复用 OhMyClean4Win11 / ReviOS / Win11Debloat 清单。Do NOT use for Windows 10、磁盘误删恢复或杀毒排障。
 license: MIT
 ---
 
@@ -32,7 +32,7 @@ license: MIT
 
 1. **先备份再改动**：脚本自动建系统还原点（`Before_OhMyClean_<日期>`）与桌面备份目录；不要用 `-SkipRestorePoint`，除非用户明确要求。
 2. **不触碰 Windows Hello / 指纹**：`WbioSrvc`、`NgcSvc`、`NgcCtnrSvc`、`KeyIso`、`VaultSvc`、`SamSs`、`WinBioDatabase`、Biometric 设备。验收时必须全部正常。
-3. **默认保留**：Edge、OneDrive、Microsoft Store、Photos、Windows Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、中文输入法/语言包、蓝牙（`bthserv`）；不碰任何用户个人应用。
+3. **默认保留**：定位（位置服务，保持开启）、Edge、OneDrive、Microsoft Store、Photos、Windows Terminal、Notepad、Calculator、Paint、ScreenSketch、DesktopAppInstaller、中文输入法/语言包、蓝牙（`bthserv`）；不碰任何用户个人应用。
 4. **不自动重启**；功能载荷移除在重启后完成，DISM 组件清理用 `-PostReboot`。
 5. **不默认关 Defender**：若巡检未检测到第三方杀软，**禁止主动建议**应用 ReviOS Playbook（其会停用 Defender）。
 6. **强制干跑门禁**：未获得用户明确确认前，严禁跳过 `-WhatIf` 直接修改系统。`-WhatIf` 只打印计划，不改注册表/不建还原点/不改服务。
@@ -54,7 +54,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win
 
 ### 1. 选择精简范围（执行前向用户确认）
 
-- **默认项（已勾选，推荐）**：直接 `-Default`。共 29 个功能、6 个系统应用、16 条隐私注册表、3 处缓存、3 个更新服务；另可加 `-WithWin11Debloat` 跑 27 项 tweak。
+- **默认项（已勾选，推荐）**：直接 `-Default`。共 29 个功能、6 个系统应用、14 条隐私注册表、3 处缓存、3 个更新服务（定位保持默认开启）；另可加 `-WithWin11Debloat` 跑 27 项 tweak。
 - **高影响默认项前置确认（重要）**：在正式执行 `-Default` 前，AI 必须向用户确认是否需要保留以下 4 类常用功能；如需要保留，通过 `-Exclude` 精细反选：
 
 | `-Exclude` ID | 默认行为 | 反选后保留 |
@@ -125,7 +125,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\Test-OhMyClean4Win
 ```
 
 退出码 0 表示无 FAIL。应在重启前后各跑一次，确认：
-- 注册表 25 项检查（9 项 Win11Debloat 验证键 + 16 项隐私键）全部 PASS（`BackgroundAppGlobalToggle` 允许 WARN；未跑 Win11Debloat 时加 `-WithoutWin11Debloat`）；
+- 注册表 25 项检查（9 项 Win11Debloat 验证键 + 14 项隐私键 + 2 项定位保持开启检查）全部 PASS（`BackgroundAppGlobalToggle` 允许 WARN；未跑 Win11Debloat 时加 `-WithoutWin11Debloat`）；
 - 目标移除应用不存在；保留应用/Edge/OneDrive/Store 存在；
 - 目标可选功能没有 Enabled；
 - Windows Hello/指纹服务与设备正常；
